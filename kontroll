@@ -1,0 +1,128 @@
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    // Sett dagens dato
+    var datoFelt = document.getElementById('kontrolldato');
+    if (datoFelt) {
+      var idag = new Date();
+      var formatter = new Intl.DateTimeFormat('no-NO');
+      datoFelt.value = formatter.format(idag);
+    }
+
+    // Koble summering
+    var selects = document.querySelectorAll('select[name^="res_"]');
+    selects.forEach(function (sel) {
+      sel.addEventListener('change', oppdaterOppsummering);
+    });
+    oppdaterOppsummering();
+  });
+
+  function oppdaterOppsummering() {
+    var selects = document.querySelectorAll('select[name^="res_"]');
+    var counts = { "1": 0, "2": 0, "3": 0, "4": 0 };
+    var total = 0;
+
+    selects.forEach(function (sel) {
+      var v = (sel.value || "").trim();
+      if (v && counts.hasOwnProperty(v)) {
+        counts[v]++;
+        total++;
+      }
+    });
+
+    if (document.getElementById('sum_total')) {
+      document.getElementById('sum_total').textContent = total;
+      document.getElementById('sum_1').textContent = counts["1"];
+      document.getElementById('sum_2').textContent = counts["2"];
+      document.getElementById('sum_3').textContent = counts["3"];
+      document.getElementById('sum_4').textContent = counts["4"];
+      document.getElementById('sum_34').textContent = counts["3"] + counts["4"];
+    }
+  }
+
+  function hentNokkelData() {
+    var form = document.querySelector('.kj-kontroll-wrap form');
+    var data = new FormData(form);
+
+    var info = {
+      summering: {
+        total: (document.getElementById('sum_total') || {}).textContent || '0',
+        s1: (document.getElementById('sum_1') || {}).textContent || '0',
+        s2: (document.getElementById('sum_2') || {}).textContent || '0',
+        s3: (document.getElementById('sum_3') || {}).textContent || '0',
+        s4: (document.getElementById('sum_4') || {}).textContent || '0',
+        s34: (document.getElementById('sum_34') || {}).textContent || '0'
+      }
+    };
+
+    // Lag et objekt med ALLE felter i skjemaet
+    data.forEach(function(value, key) {
+      info[key] = value;
+    });
+
+    return info;
+  }
+
+  // Send e-post (uendret logikk, bare bruker hentNokkelData)
+  function sendEmail() {
+    var info = hentNokkelData();
+
+    var subject = 'Kjøretøykontroll ' + (info.regnr || '');
+    var bodyLines = [
+      'Kjøretøykontroll',
+      '',
+      'Sted/dato: ' + (info.sted || '') + ', ' + (info.kontrolldato || ''),
+      '',
+      'Forhandler: ' + (info.forhandler || ''),
+      'Eier: ' + (info.eier || ''),
+      'Telefon: ' + (info.telefon || ''),
+      'Adresse: ' + (info.adresse || ''),
+      '',
+      'Merke/modell: ' + (info.merke || '') + ' ' + (info.modell || ''),
+      'Reg.nr: ' + (info.regnr || ''),
+      'Reg.dato: ' + (info.regdato || ''),
+      'Km: ' + (info.km || ''),
+      '',
+      'Oppsummering:',
+      'Totalt antall punkter: ' + info.summering.total,
+      'Resultat 1: ' + info.summering.s1,
+      'Resultat 2: ' + info.summering.s2,
+      'Resultat 3: ' + info.summering.s3,
+      'Resultat 4: ' + info.summering.s4,
+      'Antall med 3 eller 4: ' + info.summering.s34,
+      '',
+      '---',
+      'Detaljert skjema ligger lagret hos forhandler.'
+    ];
+
+    var mailto = 'mailto:kjoretoy@leksmotor.no'
+      + '?subject=' + encodeURIComponent(subject)
+      + '&body=' + encodeURIComponent(bodyLines.join('\n'));
+
+    window.location.href = mailto;
+  }
+
+  // LAGRE I GOOGLE SHEETS
+  function saveToGoogleSheets() {
+    var info = hentNokkelData();
+
+    // Legg på timestamp (nytt felt i arket)
+    info.timestamp = new Date().toISOString();
+
+    // VIKTIG: sett inn din egen Web App URL under
+    var WEB_APP_URL = 'PASTE_GOOGLE_WEB_APP_URL_HER';
+
+    fetch(WEB_APP_URL, {
+      method: 'POST',
+      mode: 'no-cors', // Apps Script kan være litt kresen, no-cors funker fint for enkel logging
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ data: info })
+    }).then(function () {
+      alert('Kontrollen er sendt til Google Sheets.');
+    }).catch(function (err) {
+      console.error(err);
+      alert('Feil ved lagring til Google Sheets.');
+    });
+  }
+</script>
